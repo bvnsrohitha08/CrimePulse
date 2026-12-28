@@ -91,10 +91,27 @@ if (-not $nodeCmd) {
     exit 1
 }
 
-$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
-if (-not $pythonCmd) {
-    Write-Host "  [FAIL] Python was not found in PATH. Please install Python (3.10+)." -ForegroundColor Red
-    exit 1
+$MlPythonExe = Join-Path $MlPath "crime-prediction\.venv\Scripts\python.exe"
+if (Test-Path $MlPythonExe) {
+    $pyVersion = & $MlPythonExe --version 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  [FAIL] ML virtual environment Python failed to run: $pyVersion" -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "  [OK] Using ML virtual environment Python: $pyVersion" -ForegroundColor Green
+} else {
+    $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $pythonCmd) {
+        Write-Host "  [FAIL] Python virtual environment not found at $MlPythonExe and global python is unavailable." -ForegroundColor Red
+        exit 1
+    }
+    $pyVersion = & $pythonCmd.Source --version 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  [FAIL] Global python stub is not a working Python installation ($pyVersion)." -ForegroundColor Red
+        Write-Host "         Expected virtual environment at: $MlPythonExe" -ForegroundColor Yellow
+        exit 1
+    }
+    $MlPythonExe = $pythonCmd.Source
 }
 
 # Backend environment check
@@ -153,7 +170,7 @@ if ($mlProc) {
 
 if ($startMl) {
     Write-Host "  [INFO] Launching FastAPI ML service on port 8000 in a new window..." -ForegroundColor Cyan
-    $mlCmd = "& { Set-Location '$MlPath'; `$Host.UI.RawUI.WindowTitle = 'CrimePulse - Python FastAPI Service (Port 8000)'; Write-Host '===========================================================' -ForegroundColor Yellow; Write-Host '   CrimePulse Python FastAPI ML & Analytics Service        ' -ForegroundColor Yellow; Write-Host '   Port: 8000 | URL: http://localhost:8000                 ' -ForegroundColor Yellow; Write-Host '   Press Ctrl+C to stop this service                       ' -ForegroundColor Yellow; Write-Host '===========================================================' -ForegroundColor Yellow; python -m uvicorn api.main:app --reload --port 8000 }"
+    $mlCmd = "& { Set-Location '$MlPath'; `$Host.UI.RawUI.WindowTitle = 'CrimePulse - Python FastAPI Service (Port 8000)'; Write-Host '===========================================================' -ForegroundColor Yellow; Write-Host '   CrimePulse Python FastAPI ML & Analytics Service        ' -ForegroundColor Yellow; Write-Host '   Port: 8000 | URL: http://localhost:8000                 ' -ForegroundColor Yellow; Write-Host '   Press Ctrl+C to stop this service                       ' -ForegroundColor Yellow; Write-Host '===========================================================' -ForegroundColor Yellow; & '$MlPythonExe' -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --workers 1 }"
     Start-Process powershell.exe -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $mlCmd
 }
 
@@ -243,7 +260,7 @@ if ($startFrontend) {
 # -----------------------------------------------------------------------------
 Write-Host "`n[5/5] Verifying live service health and readiness..." -ForegroundColor Yellow
 
-$maxAttempts = 20
+$maxAttempts = 45
 $attempt = 1
 $fastApiReady = $false
 $expressReady = $false
