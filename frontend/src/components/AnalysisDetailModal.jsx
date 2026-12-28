@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   X,
   BrainCircuit,
@@ -12,30 +12,43 @@ import {
 } from 'lucide-react';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
+import { ReportExportControls } from './ui/ReportExportControls';
 import { getAnalysisById, ApiError } from '../services/apiService';
+import { buildPredictionReportPayload } from '../utils/reportSanitizer';
+import { downloadPredictionPdf } from '../utils/pdfReportGenerator';
+import { downloadPredictionExcel } from '../utils/excelReportGenerator';
 
 export function AnalysisDetailModal({ isOpen, onClose, analysisId, onAuthError }) {
   const [record, setRecord] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
+    const reqId = ++requestIdRef.current;
+
     if (!isOpen || !analysisId) {
+      setRecord(null);
+      setError(null);
+      setIsLoading(false);
       return;
     }
 
     let isMounted = true;
+    setIsLoading(true);
+    setRecord(null);
+    setError(null);
 
     getAnalysisById(analysisId)
       .then((data) => {
-        if (isMounted) {
+        if (isMounted && reqId === requestIdRef.current) {
           setRecord(data.analysis || data);
           setError(null);
           setIsLoading(false);
         }
       })
       .catch((err) => {
-        if (!isMounted) return;
+        if (!isMounted || reqId !== requestIdRef.current) return;
         if (err instanceof ApiError) {
           if (err.status === 401) {
             onAuthError?.();
@@ -310,7 +323,8 @@ export function AnalysisDetailModal({ isOpen, onClose, analysisId, onAuthError }
                     </li>
                     <li>
                       <strong>Model Confidence Metric:</strong> Describes the Random Forest classifier&apos;s
-                      decision leaf certainty, not the likelihood or probability of real-world crime occurring.
+                      ensemble decision leaf proportions, which are not necessarily calibrated real-world
+                      probabilities of crime occurring.
                     </li>
                     <li>
                       <strong>Non-Discriminatory Use:</strong> Must not be used as the sole basis for decisions
@@ -362,7 +376,19 @@ export function AnalysisDetailModal({ isOpen, onClose, analysisId, onAuthError }
         )}
 
         {/* Modal Action Footer */}
-        <div className="border-t border-slate-100 pt-4 flex justify-end">
+        <div className="border-t border-slate-100 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {!isLoading && record && record.status === 'COMPLETED' && record.predictedCrime ? (
+            <ReportExportControls
+              onExportPdf={async () =>
+                downloadPredictionPdf(buildPredictionReportPayload({ prediction: record }))
+              }
+              onExportExcel={async () =>
+                downloadPredictionExcel(buildPredictionReportPayload({ prediction: record }))
+              }
+            />
+          ) : (
+            <div />
+          )}
           <Button variant="outline" size="sm" onClick={onClose} type="button">
             Close Inspection
           </Button>

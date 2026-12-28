@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Node.js / Express backend API gateway and MongoDB persistence layer for CrimePulse",
   "main": "src/server.js",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
@@ -14,8 +17,6 @@
     "test:analytics": "node tests/analyticsGateway.test.js",
     "test:live-analytics": "node tests/liveAnalyticsGateway.test.js",
     "test:e2e": "node tests/e2e.test.js"
-
-
   },
   "keywords": [
     "crimepulse",
@@ -30,9 +31,10 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.3.0"
+    "mongoose": "^9.13.7"
   },
   "devDependencies": {
     "nodemon": "^3.1.0"

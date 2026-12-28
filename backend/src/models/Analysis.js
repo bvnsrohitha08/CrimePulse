@@ -68,7 +68,8 @@ const analysisSchema = new mongoose.Schema(
   }
 );
 
-// Secondary index for time-series queries per user
+// Compound index for user-scoped time-series prediction history queries
+analysisSchema.index({ userId: 1, createdAt: -1 });
 analysisSchema.index({ createdAt: -1 });
 
 const Analysis = mongoose.model('Analysis', analysisSchema);

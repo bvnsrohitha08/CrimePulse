@@ -19,6 +19,58 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorizedSessionHandler = null;
+
+/**
+ * Registers a centralized callback invoked when an authenticated request
+ * receives a genuine user-session HTTP 401 response.
+ *
+ * @param {Function|null} handler
+ */
+export function setUnauthorizedSessionHandler(handler) {
+  unauthorizedSessionHandler = typeof handler === 'function' ? handler : null;
+}
+
+/**
+ * Determines whether an API error represents an expired/invalid authenticated user session.
+ * Distinguishes genuine user-session 401s from:
+ * - Login/registration credential errors (/auth/login, /auth/register)
+ * - Internal ML service authentication/configuration errors
+ * - Non-auth errors (403, 429, 503, 504, network failures)
+ *
+ * @param {ApiError} error
+ * @param {string} url
+ * @param {boolean} hadAuthToken
+ * @returns {boolean}
+ */
+export function isSessionExpiredError(error, url = '', hadAuthToken = false) {
+  if (!error || error.status !== 401 || !hadAuthToken) {
+    return false;
+  }
+
+  const normalizedUrl = String(url || '').toLowerCase();
+  if (normalizedUrl.includes('/auth/login') || normalizedUrl.includes('/auth/register')) {
+    return false;
+  }
+
+  const nonSessionCodes = new Set([
+    'INVALID_CREDENTIALS',
+    'ML_AUTH_MISCONFIGURED',
+    'ML_SERVICE_ERROR',
+    'CORS_ORIGIN_DENIED',
+    'RATE_LIMIT_EXCEEDED',
+    'DATABASE_UNAVAILABLE',
+    'NETWORK_ERROR',
+    'TIMEOUT',
+  ]);
+
+  if (error.code && nonSessionCodes.has(error.code)) {
+    return false;
+  }
+
+  return error.code === 'UNAUTHORIZED' || !error.code;
+}
+
 /**
  * Centralized fetch wrapper that applies headers, token auth, and structured error handling.
  *
@@ -84,7 +136,13 @@ export async function apiFetch(url, options = {}) {
       (data && data.message) ||
       (typeof data === 'string' && data.length < 200 ? data : `Request failed with status ${response.status}`);
 
-    throw new ApiError(errorMessage, response.status, errorCode, data);
+    const apiErr = new ApiError(errorMessage, response.status, errorCode, data);
+
+    if (isSessionExpiredError(apiErr, url, Boolean(activeToken)) && unauthorizedSessionHandler) {
+      unauthorizedSessionHandler(apiErr);
+    }
+
+    throw apiErr;
   }
 
   return data;
@@ -180,6 +238,50 @@ export async function predictCrime({ state, district, year }) {
 }
 
 /**
+ * Fetches read-only local input sensitivity explanation for a historical prediction.
+ * Does NOT persist simulated perturbation runs to prediction history.
+ *
+ * @param {Object} params
+ * @param {string} params.state
+ * @param {string} params.district
+ * @param {number|string} params.year
+ * @returns {Promise<Object>}
+ */
+export async function explainCrimePrediction({ state, district, year }) {
+  return apiFetch(API_ENDPOINTS.PREDICTION.EXPLAIN, {
+    method: 'POST',
+    body: {
+      state,
+      district,
+      year: Number(year),
+    },
+  });
+}
+
+/**
+ * Executes a read-only What-if crime scenario simulation comparing original vs hypothetical predictions.
+ * Never persists simulated runs to MongoDB prediction history.
+ *
+ * @param {Object} params
+ * @param {string} params.state
+ * @param {string} params.district
+ * @param {number|string} params.year
+ * @param {Object} [params.scenario_counts]
+ * @returns {Promise<Object>}
+ */
+export async function simulateCrimePrediction({ state, district, year, scenario_counts }) {
+  return apiFetch(API_ENDPOINTS.PREDICTION.SIMULATE, {
+    method: 'POST',
+    body: {
+      state,
+      district,
+      year: Number(year),
+      ...(scenario_counts !== undefined ? { scenario_counts } : {}),
+    },
+  });
+}
+
+/**
  * Fetches the authenticated user's prediction history with pagination.
  *
  * @param {Object} [params]
@@ -212,14 +314,22 @@ export async function getAnalysisById(id) {
 }
 
 /**
- * Fetches dataset metadata (year range, states, categories, and optional districts for a state).
+ * Fetches dataset metadata (year range, states, categories, optional districts for a state,
+ * and optional exact available years for a state-district pair).
  *
  * @param {Object} [params]
  * @param {string} [params.state] - Optional State/UT name to retrieve its districts
+ * @param {string} [params.district] - Optional District name (requires state) to retrieve available years
+ * @param {boolean} [params.prediction_only=false] - When true, restricts to model-eligible prediction inputs
  * @returns {Promise<Object>} Metadata response object
  */
-export async function getAnalyticsMetadata({ state } = {}) {
-  const query = state ? `?state=${encodeURIComponent(state)}` : '';
+export async function getAnalyticsMetadata({ state, district, prediction_only = false } = {}) {
+  const params = new URLSearchParams();
+  if (state) params.append('state', state);
+  if (district) params.append('district', district);
+  if (prediction_only) params.append('prediction_only', 'true');
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : '';
   return apiFetch(`${API_ENDPOINTS.ANALYTICS.METADATA}${query}`, {
     method: 'GET',
   });
@@ -332,6 +442,94 @@ export async function getAnalyticsOlap(params = {}) {
   return apiFetch(`${API_ENDPOINTS.ANALYTICS.OLAP}?${searchParams.toString()}`, {
     method: 'GET',
   });
+}
+
+/**
+ * Fetches historical crime anomaly detection results (IQR on consecutive YoY changes).
+ *
+ * @param {Object} [params]
+ * @param {number} [params.start_year]
+ * @param {number} [params.end_year]
+ * @param {string} [params.state]
+ * @param {string} [params.district]
+ * @param {string} [params.category]
+ * @param {string} [params.direction='both']
+ * @returns {Promise<Object>}
+ */
+export async function getAnalyticsAnomalies({
+  start_year,
+  end_year,
+  state,
+  district,
+  category,
+  direction = 'both',
+} = {}) {
+  const params = new URLSearchParams();
+  if (start_year !== undefined && start_year !== null && start_year !== '') params.append('start_year', String(start_year));
+  if (end_year !== undefined && end_year !== null && end_year !== '') params.append('end_year', String(end_year));
+  if (state) params.append('state', state);
+  if (district) params.append('district', district);
+  if (category) params.append('category', category);
+  if (direction) params.append('direction', direction);
+
+  const qs = params.toString();
+  const url = qs ? `${API_ENDPOINTS.ANALYTICS.ANOMALIES}?${qs}` : API_ENDPOINTS.ANALYTICS.ANOMALIES;
+  return apiFetch(url, { method: 'GET' });
+}
+
+/**
+ * Fetches historical Pearson/Spearman crime correlation matrix over mutually exclusive categories.
+ *
+ * @param {Object} [params]
+ * @param {number} [params.start_year]
+ * @param {number} [params.end_year]
+ * @param {string} [params.state]
+ * @param {string} [params.district]
+ * @param {string} [params.method='pearson']
+ * @param {Array<string>} [params.categories]
+ * @returns {Promise<Object>}
+ */
+export async function getAnalyticsCorrelation({
+  start_year,
+  end_year,
+  state,
+  district,
+  method = 'pearson',
+  categories,
+} = {}) {
+  const params = new URLSearchParams();
+  if (start_year !== undefined && start_year !== null && start_year !== '') params.append('start_year', String(start_year));
+  if (end_year !== undefined && end_year !== null && end_year !== '') params.append('end_year', String(end_year));
+  if (state) params.append('state', state);
+  if (district) params.append('district', district);
+  if (method) params.append('method', method);
+  if (Array.isArray(categories) && categories.length > 0) {
+    params.append('categories', categories.join(','));
+  }
+
+  const qs = params.toString();
+  const url = qs ? `${API_ENDPOINTS.ANALYTICS.CORRELATION}?${qs}` : API_ENDPOINTS.ANALYTICS.CORRELATION;
+  return apiFetch(url, { method: 'GET' });
+}
+
+/**
+ * Fetches state-level historical crime heatmap data across all States/UTs (2001–2012).
+ *
+ * @param {Object} [params]
+ * @param {number} [params.start_year]
+ * @param {number} [params.end_year]
+ * @param {string} [params.category]
+ * @returns {Promise<Object>}
+ */
+export async function getAnalyticsHeatmap({ start_year, end_year, category } = {}) {
+  const params = new URLSearchParams();
+  if (start_year !== undefined && start_year !== null && start_year !== '') params.append('start_year', String(start_year));
+  if (end_year !== undefined && end_year !== null && end_year !== '') params.append('end_year', String(end_year));
+  if (category) params.append('category', category);
+
+  const qs = params.toString();
+  const url = qs ? `${API_ENDPOINTS.ANALYTICS.HEATMAP}?${qs}` : API_ENDPOINTS.ANALYTICS.HEATMAP;
+  return apiFetch(url, { method: 'GET' });
 }
 
 /**

@@ -13,6 +13,8 @@ export const API_ENDPOINTS = {
   },
   PREDICTION: {
     PREDICT: `${API_BASE_URL}/crime/predict`,
+    EXPLAIN: `${API_BASE_URL}/crime/explain`,
+    SIMULATE: `${API_BASE_URL}/crime/simulate`,
   },
   ANALYSIS: {
     HISTORY: `${API_BASE_URL}/analysis`,
@@ -24,6 +26,9 @@ export const API_ENDPOINTS = {
     CATEGORY_DISTRIBUTION: `${API_BASE_URL}/analytics/category-distribution`,
     COMPARISON: `${API_BASE_URL}/analytics/comparison`,
     OLAP: `${API_BASE_URL}/analytics/olap`,
+    ANOMALIES: `${API_BASE_URL}/analytics/anomalies`,
+    CORRELATION: `${API_BASE_URL}/analytics/correlation`,
+    HEATMAP: `${API_BASE_URL}/analytics/heatmap`,
     MODEL_EVALUATION: `${API_BASE_URL}/analytics/model-evaluation`,
   },
 };

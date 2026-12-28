@@ -326,17 +326,21 @@ const runTests = async () => {
       testAssert(err.code === 'UNAUTHORIZED', 'Returns UNAUTHORIZED error code');
     }
 
-    // 4f. Database Cleanup of test user and test analysis
-    try {
-      const { execSync } = await import('node:child_process');
-      const cleanScript = `const mongoose=require('mongoose'); const dotenv=require('dotenv'); dotenv.config(); mongoose.connect(process.env.MONGODB_URI).then(async ()=>{ await mongoose.connection.collection('users').deleteOne({ email: '${testAnalyst.email}' }); if ('${createdAnalysisId}') { await mongoose.connection.collection('analyses').deleteOne({ _id: new mongoose.Types.ObjectId('${createdAnalysisId}') }); } await mongoose.connection.close(); }).catch(()=>{});`;
-      execSync(`node -e "${cleanScript}"`, {
-        cwd: 'c:/Users/user/Desktop/CrimePulse/backend',
-        stdio: 'ignore'
-      });
-      console.log('  🧹 Cleaned up transient test analyst and analysis record from MongoDB Atlas.');
-    } catch {
-      // Ignore if child_process fails
+    // 4f. Database cleanup only when an isolated test database is explicitly authorized
+    if (process.env.ALLOW_DESTRUCTIVE_TEST_CLEANUP === 'true' && process.env.TEST_MONGODB_URI) {
+      try {
+        const { execSync } = await import('node:child_process');
+        const path = await import('node:path');
+        const { fileURLToPath } = await import('node:url');
+        const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../backend');
+        execSync('node tests/cleanTestUsers.js', {
+          cwd: backendDir,
+          stdio: 'ignore'
+        });
+        console.log('  🧹 Cleaned up transient test analyst and analysis record from isolated test database.');
+      } catch {
+        // Ignore if child_process fails
+      }
     }
   }
 

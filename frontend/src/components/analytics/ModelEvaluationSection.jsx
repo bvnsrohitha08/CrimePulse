@@ -1,4 +1,14 @@
 import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+} from 'recharts';
+import {
   ShieldCheck,
   Cpu,
   Target,
@@ -8,9 +18,40 @@ import {
   Info,
   RefreshCw,
   Loader2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { Card, CardTitle, CardDescription } from '../ui/Card';
 import { Button } from '../ui/Button';
+
+const FEATURE_GROUP_COLORS = {
+  'Crime Ratio': '#0284c7',
+  'Crime Count': '#0d9488',
+  Geographic: '#6366f1',
+  Temporal: '#d97706',
+};
+
+function FeatureImportanceTooltip({ active, payload }) {
+  if (active && payload && payload.length) {
+    const item = payload[0].payload;
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-md text-xs space-y-1">
+        <p className="font-semibold text-slate-900">{item.label}</p>
+        <p className="text-[11px] text-slate-500">
+          Raw Feature: <span className="font-mono text-slate-700">{item.feature}</span> ({item.feature_group})
+        </p>
+        <div className="pt-1 flex items-baseline gap-2">
+          <span className="text-sm font-bold text-brand-700">
+            {Number(item.importance_percentage).toFixed(2)}%
+          </span>
+          <span className="text-[11px] text-slate-600">
+            ({Number(item.split_count).toLocaleString()} decision splits)
+          </span>
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
 
 export function ModelEvaluationSection({
   evalData,
@@ -273,12 +314,79 @@ export function ModelEvaluationSection({
           </div>
         )}
 
-        {/* Feature Importance Note (Explains why uncalculated or verified) */}
+        {/* Global Feature Importance Chart (Tree Split Frequency) */}
+        {Array.isArray(evalData.feature_importances?.features) &&
+          evalData.feature_importances.features.length > 0 && (
+            <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <SlidersHorizontal className="h-4 w-4 text-brand-600" />
+                    <span>
+                      Global Feature Importance ({evalData.feature_importances.method_label || 'Tree Split-Frequency Importance'})
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Share of all{' '}
+                    {Number(evalData.feature_importances.total_internal_splits || 0).toLocaleString()}{' '}
+                    decision splits across {evalData.feature_importances.total_trees || evalData.n_estimators} trained trees (not impurity-based MDI or SHAP).
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
+                  {Object.entries(FEATURE_GROUP_COLORS).map(([group, color]) => (
+                    <span key={group} className="inline-flex items-center gap-1 text-slate-600">
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />
+                      <span>{group}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ height: 420 }} className="w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    layout="vertical"
+                    data={evalData.feature_importances.features}
+                    margin={{ top: 5, right: 28, left: 20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                    <XAxis
+                      type="number"
+                      stroke="#64748b"
+                      tickLine={false}
+                      fontSize={11}
+                      unit="%"
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="label"
+                      stroke="#64748b"
+                      tickLine={false}
+                      fontSize={11}
+                      width={190}
+                      tickFormatter={(str) => (str.length > 28 ? `${str.substring(0, 26)}…` : str)}
+                    />
+                    <Tooltip content={<FeatureImportanceTooltip />} />
+                    <Bar dataKey="importance_percentage" radius={[0, 4, 4, 0]}>
+                      {evalData.feature_importances.features.map((entry) => (
+                        <Cell
+                          key={entry.feature}
+                          fill={FEATURE_GROUP_COLORS[entry.feature_group] || '#0284c7'}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
+        {/* Feature Importance Note (Explains methodology or fallback) */}
         {evalData.feature_importances_note && (
           <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5 mb-6 text-xs text-slate-600 flex items-start gap-2.5">
             <Info className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
             <div>
-              <span className="font-semibold text-slate-800">Feature Importance Diagnostic Note: </span>
+              <span className="font-semibold text-slate-800">Feature Importance Methodology Note: </span>
               <span className="text-slate-600">{evalData.feature_importances_note}</span>
             </div>
           </div>

@@ -250,17 +250,21 @@ const runTests = async () => {
       testAssert(err.status === 401, 'Invalid token returns HTTP 401');
       testAssert(err.code === 'UNAUTHORIZED', 'Returns UNAUTHORIZED for invalid token');
     }
-    // 4g. Clean up the created test user from MongoDB Atlas
-    try {
-      const { execSync } = await import('node:child_process');
-      const cleanScript = `const mongoose=require('mongoose'); const dotenv=require('dotenv'); dotenv.config(); mongoose.connect(process.env.MONGODB_URI).then(async ()=>{ await mongoose.connection.collection('users').deleteOne({ email: '${testUser.email}' }); await mongoose.connection.close(); }).catch(()=>{});`;
-      execSync(`node -e "${cleanScript}"`, {
-        cwd: 'c:/Users/user/Desktop/CrimePulse/backend',
-        stdio: 'ignore'
-      });
-      console.log('  🧹 Cleaned up transient test user account from Atlas.');
-    } catch {
-      // Ignore if child_process/backend is unreachable
+    // 4g. Clean up the created test user only when an isolated test database is explicitly authorized
+    if (process.env.ALLOW_DESTRUCTIVE_TEST_CLEANUP === 'true' && process.env.TEST_MONGODB_URI) {
+      try {
+        const { execSync } = await import('node:child_process');
+        const path = await import('node:path');
+        const { fileURLToPath } = await import('node:url');
+        const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../backend');
+        execSync('node tests/cleanTestUsers.js', {
+          cwd: backendDir,
+          stdio: 'ignore'
+        });
+        console.log('  🧹 Cleaned up transient test user account from isolated test database.');
+      } catch {
+        // Ignore if child_process/backend is unreachable
+      }
     }
   }
 

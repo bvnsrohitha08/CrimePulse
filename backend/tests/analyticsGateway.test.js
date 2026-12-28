@@ -5,6 +5,7 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const app = require('../src/app');
+const db = require('../src/config/db');
 const mlService = require('../src/services/mlService');
 const User = require('../src/models/User');
 const { signToken } = require('../src/utils/jwt');
@@ -36,6 +37,10 @@ const runTests = async () => {
 
   const originalFetch = global.fetch;
   const originalUserFindById = User.findById;
+  const originalIsDBConnected = db.isDBConnected;
+
+  // Explicit dependency mock for unit tests running without a live MongoDB connection
+  db.isDBConnected = () => true;
 
   // Mock authenticated analyst user
   const mockUser = {
@@ -380,6 +385,7 @@ const runTests = async () => {
   } finally {
     global.fetch = originalFetch;
     User.findById = originalUserFindById;
+    db.isDBConnected = originalIsDBConnected;
     await new Promise((resolve) => server.close(resolve));
   }
 

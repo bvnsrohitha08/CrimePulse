@@ -6,6 +6,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
+const db = require('../src/config/db');
 const User = require('../src/models/User');
 const { hashPassword, comparePassword, validatePasswordPolicy } = require('../src/utils/password');
 const { signToken, verifyToken, getJWTSecret } = require('../src/utils/jwt');
@@ -38,7 +39,11 @@ const runTests = async () => {
   const originalUserCreate = User.create;
   const originalUserFindOne = User.findOne;
   const originalUserFindById = User.findById;
+  const originalIsDBConnected = db.isDBConnected;
   const originalJwtSecret = process.env.JWT_SECRET;
+
+  // Explicit dependency mock for unit tests running without a live MongoDB connection
+  db.isDBConnected = () => true;
 
   try {
     // =========================================================================
@@ -655,6 +660,7 @@ const runTests = async () => {
     User.create = originalUserCreate;
     User.findOne = originalUserFindOne;
     User.findById = originalUserFindById;
+    db.isDBConnected = originalIsDBConnected;
     process.env.JWT_SECRET = originalJwtSecret;
     await new Promise((resolve) => server.close(resolve));
   }

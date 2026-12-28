@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.schemas import (
     MetadataResponse,
@@ -7,12 +7,20 @@ from api.schemas import (
     CategoryDistributionResponse,
     ComparisonResponse,
     OlapResponse,
+    AnomaliesResponse,
+    CorrelationResponse,
+    HeatmapResponse,
     ModelEvaluationResponse,
     ErrorResponse
 )
+from api.security import verify_internal_api_key
 from api.services.analytics_service import analytics_service, AnalyticsError
 
-router = APIRouter(prefix="/analytics", tags=["Historical Analytics"])
+router = APIRouter(
+    prefix="/analytics",
+    tags=["Historical Analytics"],
+    dependencies=[Depends(verify_internal_api_key)]
+)
 
 def _handle_analytics_error(e: AnalyticsError):
     raise HTTPException(
@@ -31,10 +39,16 @@ def _handle_analytics_error(e: AnalyticsError):
     description="Returns available historical year range (2001-2012), distinct states/UTs, districts for the selected state if requested, and supported individual/summary crime categories."
 )
 def get_metadata(
-    state: Optional[str] = Query(None, description="Optional State/UT to retrieve its available districts")
+    state: Optional[str] = Query(None, description="Optional State/UT to retrieve its available districts"),
+    district: Optional[str] = Query(None, description="Optional District (requires state) to retrieve its exact available historical years"),
+    prediction_only: bool = Query(False, description="When true, restricts states/districts to model-encoder eligible prediction inputs")
 ):
     try:
-        return analytics_service.get_metadata(state=state)
+        return analytics_service.get_metadata(
+            state=state,
+            district=district,
+            prediction_only=prediction_only
+        )
     except AnalyticsError as e:
         _handle_analytics_error(e)
     except Exception as e:
@@ -224,6 +238,114 @@ def get_olap(
             index=index,
             columns=columns,
             values=values
+        )
+    except AnalyticsError as e:
+        _handle_analytics_error(e)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": "INTERNAL_ERROR", "message": str(e)}
+        )
+
+@router.get(
+    "/anomalies",
+    response_model=AnomaliesResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid year range, category, geography, or direction filter"},
+        503: {"model": ErrorResponse, "description": "Service not initialized"}
+    },
+    summary="Historical Crime Anomaly Detection",
+    description="Detects statistically unusual year-over-year increases or decreases in historical NCRB (2001–2012) crime counts using robust IQR thresholds on consecutive years."
+)
+def get_anomalies(
+    start_year: Optional[int] = Query(None, description="Start year (minimum 2001)"),
+    end_year: Optional[int] = Query(None, description="End year (maximum 2012)"),
+    state: Optional[str] = Query(None, description="State or Union Territory name"),
+    district: Optional[str] = Query(None, description="District name (requires state)"),
+    category: Optional[str] = Query("TOTAL IPC CRIMES", description="Crime category column"),
+    direction: Optional[str] = Query("both", description="Anomaly direction filter: 'both', 'increase', or 'decrease'")
+):
+    try:
+        return analytics_service.get_anomalies(
+            start_year=start_year,
+            end_year=end_year,
+            state=state,
+            district=district,
+            category=category,
+            direction=direction
+        )
+    except AnalyticsError as e:
+        _handle_analytics_error(e)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": "INTERNAL_ERROR", "message": str(e)}
+        )
+
+@router.get(
+    "/correlation",
+    response_model=CorrelationResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid method, category, year range, or geography"},
+        503: {"model": ErrorResponse, "description": "Service not initialized"}
+    },
+    summary="Historical Crime Correlation Analysis",
+    description="Computes a symmetric Pearson or Spearman correlation matrix over annual aggregated NCRB (2001–2012) counts for mutually exclusive crime categories."
+)
+def get_correlation(
+    start_year: Optional[int] = Query(None, description="Start year (minimum 2001)"),
+    end_year: Optional[int] = Query(None, description="End year (maximum 2012)"),
+    state: Optional[str] = Query(None, description="State or Union Territory name"),
+    district: Optional[str] = Query(None, description="District name (requires state)"),
+    method: Optional[str] = Query("pearson", description="Correlation method: 'pearson' or 'spearman'"),
+    categories: Optional[List[str]] = Query(None, description="Mutually exclusive crime categories (repeated or comma-separated)")
+):
+    parsed_categories: Optional[List[str]] = None
+    if categories:
+        parsed_categories = []
+        for c_item in categories:
+            for piece in str(c_item).split(","):
+                p = piece.strip()
+                if p:
+                    parsed_categories.append(p)
+
+    try:
+        return analytics_service.get_correlation(
+            start_year=start_year,
+            end_year=end_year,
+            state=state,
+            district=district,
+            method=method,
+            categories=parsed_categories
+        )
+    except AnalyticsError as e:
+        _handle_analytics_error(e)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"error": "INTERNAL_ERROR", "message": str(e)}
+        )
+
+@router.get(
+    "/heatmap",
+    response_model=HeatmapResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid year range or crime category"},
+        503: {"model": ErrorResponse, "description": "Service not initialized"}
+    },
+    summary="State-Level Historical Crime Heatmap",
+    description="Returns aggregated historical recorded crime counts, annual averages (over actual observed years), peak years, and trend series for all Indian States/UTs (2001–2012)."
+)
+def get_heatmap(
+    start_year: Optional[int] = Query(None, description="Start year (minimum 2001)"),
+    end_year: Optional[int] = Query(None, description="End year (maximum 2012)"),
+    category: Optional[str] = Query("TOTAL IPC CRIMES", description="Crime category column (defaults to 'TOTAL IPC CRIMES')")
+):
+    try:
+        return analytics_service.get_state_heatmap(
+            start_year=start_year,
+            end_year=end_year,
+            category=category
         )
     except AnalyticsError as e:
         _handle_analytics_error(e)

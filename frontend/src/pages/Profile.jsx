@@ -109,7 +109,7 @@ export function Profile() {
                 <Shield className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-slate-800">JWT Token Expiry</div>
-                  <div className="text-slate-500 text-[11px]">Explicit expiry (24h default)</div>
+                  <div className="text-slate-500 text-[11px]">Configurable expiry (1h backend default)</div>
                 </div>
               </div>
 

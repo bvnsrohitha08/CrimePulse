@@ -313,16 +313,21 @@ const runTests = async () => {
     console.error('Fatal unexpected error in test suite:', err);
     testAssert(false, `Unexpected test suite failure: ${err.message}`);
   } finally {
-    // 5. Clean up test user from MongoDB Atlas
-    try {
-      const { execSync } = await import('node:child_process');
-      execSync('node C:\\Users\\user\\.gemini\\antigravity-ide\\brain\\7ab0fcce-1859-461c-8b74-bd2bb43f6822\\scratch\\cleanTestUsers.js', {
-        cwd: 'c:/Users/user/Desktop/CrimePulse/backend',
-        stdio: 'ignore'
-      });
-      console.log('  🧹 Cleaned up transient test users from database.');
-    } catch {
-      // Ignore cleanup error
+    // 5. Clean up test user only when an isolated test database is explicitly authorized
+    if (process.env.ALLOW_DESTRUCTIVE_TEST_CLEANUP === 'true' && process.env.TEST_MONGODB_URI) {
+      try {
+        const { execSync } = await import('node:child_process');
+        const path = await import('node:path');
+        const { fileURLToPath } = await import('node:url');
+        const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../backend');
+        execSync('node tests/cleanTestUsers.js', {
+          cwd: backendDir,
+          stdio: 'ignore'
+        });
+        console.log('  🧹 Cleaned up transient test users from isolated test database.');
+      } catch {
+        // Ignore cleanup error
+      }
     }
   }
 

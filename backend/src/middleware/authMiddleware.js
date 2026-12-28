@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const db = require('../config/db');
 const { verifyToken } = require('../utils/jwt');
 
 /**
@@ -46,11 +47,27 @@ const authenticate = async (req, res, next) => {
       });
     }
 
+    // Fast-fail if database is disconnected
+    if (!db.isDBConnected()) {
+      return res.status(503).json({
+        error: 'DATABASE_UNAVAILABLE',
+        message: 'Authentication verification service is temporarily unavailable.'
+      });
+    }
+
     let user;
     try {
       user = await User.findById(userId);
     } catch (dbErr) {
       console.error('❌ Database error during user verification:', dbErr.message);
+      const isBufferingTimeout =
+        dbErr.name === 'MongooseError' && dbErr.message.includes('buffering timed out');
+      if (isBufferingTimeout) {
+        return res.status(503).json({
+          error: 'DATABASE_UNAVAILABLE',
+          message: 'Authentication verification service is temporarily unavailable.'
+        });
+      }
       return next(dbErr);
     }
 

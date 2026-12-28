@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const db = require('../config/db');
 const { hashPassword, comparePassword, validatePasswordPolicy, MAX_PASSWORD_BYTES } = require('../utils/password');
 const { signToken } = require('../utils/jwt');
 
@@ -78,11 +79,27 @@ const register = async (req, res, next) => {
     }
 
     // 4. Pre-check for duplicate email
+    // Fast-fail if database is disconnected
+    if (!db.isDBConnected()) {
+      return res.status(503).json({
+        error: 'DATABASE_UNAVAILABLE',
+        message: 'Registration service is temporarily unavailable. Please try again shortly.'
+      });
+    }
+
     let existingUser;
     try {
       existingUser = await User.findOne({ email: normalizedEmail });
     } catch (dbFindErr) {
       console.error('❌ Database query error during registration:', dbFindErr.message);
+      const isBufferingTimeout =
+        dbFindErr.name === 'MongooseError' && dbFindErr.message.includes('buffering timed out');
+      if (isBufferingTimeout) {
+        return res.status(503).json({
+          error: 'DATABASE_UNAVAILABLE',
+          message: 'Registration service is temporarily unavailable. Please try again shortly.'
+        });
+      }
       return res.status(500).json({
         error: 'DATABASE_ERROR',
         message: 'Failed to process registration request.'
@@ -100,6 +117,13 @@ const register = async (req, res, next) => {
     const passwordHash = await hashPassword(password);
 
     // 6. Create user (Strictly enforce role: 'CUSTOMER')
+    if (!db.isDBConnected()) {
+      return res.status(503).json({
+        error: 'DATABASE_UNAVAILABLE',
+        message: 'Registration service is temporarily unavailable. Please try again shortly.'
+      });
+    }
+
     let newUser;
     try {
       newUser = await User.create({
@@ -118,6 +142,14 @@ const register = async (req, res, next) => {
       }
 
       console.error('❌ Database error creating user record:', createErr.message);
+      const isBufferingTimeout =
+        createErr.name === 'MongooseError' && createErr.message.includes('buffering timed out');
+      if (isBufferingTimeout) {
+        return res.status(503).json({
+          error: 'DATABASE_UNAVAILABLE',
+          message: 'Registration service is temporarily unavailable. Please try again shortly.'
+        });
+      }
       return res.status(500).json({
         error: 'DATABASE_ERROR',
         message: 'Failed to create user account.'
@@ -183,11 +215,27 @@ const login = async (req, res, next) => {
     const normalizedEmail = email.trim().toLowerCase();
 
     // 2. Find user by email and explicitly select passwordHash
+    // Fast-fail if database is disconnected
+    if (!db.isDBConnected()) {
+      return res.status(503).json({
+        error: 'DATABASE_UNAVAILABLE',
+        message: 'Authentication service is temporarily unavailable. Please try again shortly.'
+      });
+    }
+
     let user;
     try {
       user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
     } catch (dbErr) {
       console.error('❌ Database error during login query:', dbErr.message);
+      const isBufferingTimeout =
+        dbErr.name === 'MongooseError' && dbErr.message.includes('buffering timed out');
+      if (isBufferingTimeout) {
+        return res.status(503).json({
+          error: 'DATABASE_UNAVAILABLE',
+          message: 'Authentication service is temporarily unavailable. Please try again shortly.'
+        });
+      }
       return res.status(500).json({
         error: 'DATABASE_ERROR',
         message: 'Authentication service temporarily unavailable.'

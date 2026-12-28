@@ -1,0 +1,32 @@
+# Render Blueprint for CrimePulse Express API Gateway (Free Tier)
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: crimepulse-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: ML_SERVICE_TIMEOUT_MS
+        value: "90000"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ML_SERVICE_URL
+        sync: false
+      - key: ML_API_KEY
+        sync: false

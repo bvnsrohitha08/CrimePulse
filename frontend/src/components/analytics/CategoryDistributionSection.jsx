@@ -140,11 +140,26 @@ export function CategoryDistributionSection({
               </span>
               <span className="text-slate-300">•</span>
               <span className="text-slate-500">
-                Total Recorded: <strong className="text-slate-800 font-semibold">{distData.total_recorded_crimes.toLocaleString()}</strong> crimes
+                Selected Categories Total:{' '}
+                <strong className="text-slate-800 font-semibold">
+                  {(distData.calculated_category_total ?? distData.total_recorded_crimes).toLocaleString()}
+                </strong>{' '}
+                counts
               </span>
+              {typeof distData.reported_total_ipc_crimes === 'number' && (
+                <>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-slate-500">
+                    Reported Total IPC Crimes:{' '}
+                    <strong className="text-slate-800 font-semibold">
+                      {distData.reported_total_ipc_crimes.toLocaleString()}
+                    </strong>
+                  </span>
+                </>
+              )}
               <span className="text-slate-300">•</span>
               <span className="text-slate-500">
-                {rawCategories.length} distinct crime categories
+                {rawCategories.length} mutually exclusive categories
               </span>
             </CardDescription>
           </div>
@@ -169,14 +184,17 @@ export function CategoryDistributionSection({
               </select>
             </div>
 
-            <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none border border-slate-200 rounded-lg px-2.5 py-1.5 hover:bg-slate-50">
+            <label
+              className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none border border-slate-200 rounded-lg px-2.5 py-1.5 hover:bg-slate-50"
+              title="Adds the mutually exclusive 'OTHER IPC CRIMES' bucket without double-counting overlapping child subcategories or adding TOTAL IPC CRIMES as a bar."
+            >
               <input
                 type="checkbox"
                 checked={includeSummaries}
                 onChange={(e) => onToggleSummaries?.(e.target.checked)}
                 className="h-3.5 w-3.5 rounded text-brand-600 focus:ring-brand-500 border-slate-300"
               />
-              <span>Include Summary Columns</span>
+              <span>Include &apos;Other IPC Crimes&apos;</span>
             </label>
           </div>
         </div>

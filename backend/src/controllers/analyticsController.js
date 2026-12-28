@@ -111,6 +111,93 @@ const getOlap = async (req, res, next) => {
 };
 
 /**
+ * GET /api/analytics/anomalies
+ * Proxies historical IQR crime anomaly detection query to FastAPI ML service.
+ */
+const getAnomalies = async (req, res, next) => {
+  try {
+    const { direction } = req.query;
+    if (direction !== undefined && direction !== null && direction !== '') {
+      const normalized = String(direction).toLowerCase().trim();
+      if (!['both', 'increase', 'decrease'].includes(normalized)) {
+        return res.status(400).json({
+          error: 'INVALID_DIRECTION',
+          message: "direction parameter must be one of: 'both', 'increase', 'decrease'."
+        });
+      }
+    }
+
+    const data = await mlService.getAnalyticsAnomalies(req.query);
+    return res.status(200).json(data);
+  } catch (error) {
+    return handleMLServiceError(res, error, next);
+  }
+};
+
+/**
+ * GET /api/analytics/correlation
+ * Proxies historical Pearson/Spearman crime correlation matrix query to FastAPI ML service.
+ */
+const getCorrelation = async (req, res, next) => {
+  try {
+    const { method } = req.query;
+    if (method !== undefined && method !== null && method !== '') {
+      const normalized = String(method).toLowerCase().trim();
+      if (!['pearson', 'spearman'].includes(normalized)) {
+        return res.status(400).json({
+          error: 'INVALID_METHOD',
+          message: "method parameter must be either 'pearson' or 'spearman'."
+        });
+      }
+    }
+
+    const data = await mlService.getAnalyticsCorrelation(req.query);
+    return res.status(200).json(data);
+  } catch (error) {
+    return handleMLServiceError(res, error, next);
+  }
+};
+
+/**
+ * GET /api/analytics/heatmap
+ * Proxies state-level historical crime heatmap aggregation to FastAPI ML service.
+ */
+const getHeatmap = async (req, res, next) => {
+  try {
+    const { start_year, end_year } = req.query;
+    if (start_year !== undefined && start_year !== '') {
+      const sy = Number(start_year);
+      if (!Number.isInteger(sy) || sy < 2001 || sy > 2012) {
+        return res.status(400).json({
+          error: 'INVALID_YEAR_RANGE',
+          message: 'start_year must be an integer between 2001 and 2012.'
+        });
+      }
+    }
+    if (end_year !== undefined && end_year !== '') {
+      const ey = Number(end_year);
+      if (!Number.isInteger(ey) || ey < 2001 || ey > 2012) {
+        return res.status(400).json({
+          error: 'INVALID_YEAR_RANGE',
+          message: 'end_year must be an integer between 2001 and 2012.'
+        });
+      }
+    }
+    if (start_year && end_year && Number(start_year) > Number(end_year)) {
+      return res.status(400).json({
+        error: 'INVALID_YEAR_RANGE',
+        message: 'start_year cannot be greater than end_year.'
+      });
+    }
+
+    const data = await mlService.getAnalyticsHeatmap(req.query);
+    return res.status(200).json(data);
+  } catch (error) {
+    return handleMLServiceError(res, error, next);
+  }
+};
+
+/**
  * GET /api/analytics/model-evaluation
  * Proxies verified Random Forest model evaluation metadata to FastAPI ML service.
  */
@@ -129,5 +216,8 @@ module.exports = {
   getCategoryDistribution,
   getComparison,
   getOlap,
+  getAnomalies,
+  getCorrelation,
+  getHeatmap,
   getModelEvaluation
 };

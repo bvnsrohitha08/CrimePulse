@@ -183,31 +183,34 @@ class TestCrimePulseAnalytics(unittest.TestCase):
     # 5. Category distribution and summary-column exclusion
     # -------------------------------------------------------------------------
     def test_category_distribution_national(self):
-        """Test category distribution excludes summary columns by default."""
+        """Test category distribution uses 22 mutually exclusive categories by default (no double-counting)."""
         response = self.client.get("/analytics/category-distribution?year=2010")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["year"], 2010)
         self.assertEqual(data["location_type"], "national")
         self.assertFalse(data["include_summaries"])
-        self.assertEqual(len(data["categories"]), 28)
-        # Verify TOTAL IPC CRIMES is excluded
+        self.assertEqual(len(data["categories"]), 22)
+        # Verify TOTAL IPC CRIMES, OTHER IPC CRIMES, and child subcategories are excluded
         cat_names = [item["category"] for item in data["categories"]]
         self.assertNotIn("TOTAL IPC CRIMES", cat_names)
         self.assertNotIn("OTHER IPC CRIMES", cat_names)
+        self.assertNotIn("AUTO THEFT", cat_names)
         # Verify sorted descending
         counts = [item["count"] for item in data["categories"]]
         self.assertEqual(counts, sorted(counts, reverse=True))
 
     def test_category_distribution_with_summaries(self):
-        """Test category distribution with include_summaries=true includes all 30 columns."""
+        """Test category distribution with include_summaries=true includes OTHER IPC CRIMES without double-counting."""
         response = self.client.get("/analytics/category-distribution?year=2010&include_summaries=true")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(data["include_summaries"])
-        self.assertEqual(len(data["categories"]), 30)
+        self.assertEqual(len(data["categories"]), 23)
         cat_names = [item["category"] for item in data["categories"]]
-        self.assertIn("TOTAL IPC CRIMES", cat_names)
+        self.assertIn("OTHER IPC CRIMES", cat_names)
+        self.assertNotIn("TOTAL IPC CRIMES", cat_names)
+        self.assertNotIn("AUTO THEFT", cat_names)
 
     def test_category_distribution_state_and_district(self):
         """Test category distribution at state and district levels."""
