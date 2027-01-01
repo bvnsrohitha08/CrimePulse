@@ -1,249 +1,641 @@
-# CrimePulse 🚨
+# 🚨 CrimePulse — Intelligent Crime Analytics & Prediction
 
-CrimePulse is an academic machine learning web platform engineered for intelligent historical crime pattern forecasting and geospatial crime trend analysis.
+CrimePulse is an end-to-end machine learning-powered web application designed for historical crime pattern forecasting, explainable predictions, statistical crime analysis, and interactive geospatial visualization.
+
+The platform transforms historical Indian crime records into meaningful insights through machine learning, interactive dashboards, statistical analysis, and data-driven visualizations.
+
+## 🌐 Live Application
+
+**Explore CrimePulse:** [https://crime-pulse.vercel.app](https://crime-pulse.vercel.app)
+
+[![Live Demo](https://img.shields.io/badge/Live_Demo-CrimePulse-success?style=for-the-badge&logo=vercel)](https://crime-pulse.vercel.app)
 
 ---
 
-## 🎯 Architecture Overview
+## ✨ Key Features
 
-CrimePulse consists of three decoupled, native-process services:
+### 1. 🎯 Smart Crime Prediction
 
-1. **Python ML Microservice (`ml-service/`)**:
-   - Inference-only FastAPI microservice on **port 8000**.
-   - Powered by a custom pure-Python **Random Forest** classifier (300 estimators, max depth 15) trained on historical district-wise crime data.
-   - Computes multi-class probability distributions across 6 major crime categories.
+- Predicts the dominant crime category for the following year using historical district-level crime records.
+- Provides intelligent state, district, and year selection.
+- Supports 35 historical Indian states and union territories.
+- Displays probability distributions across six major crime categories.
+- Allows authenticated users to save and revisit their prediction history.
 
-2. **Express API Gateway (`backend/`)**:
-   - Node.js & Express REST API on **port 5000**.
-   - Manages user authentication (Bcrypt hashing, JWT signing), request validation, and database persistence.
-   - Connects to cloud-hosted **MongoDB Atlas** for secure multi-tenant user account and analysis record management.
+### 2. 🧠 Explainable AI (XAI)
 
-3. **React Frontend (`frontend/`)**:
-   - Client web application built with **React 19 + Vite** on **port 3000**.
-   - Styled with Tailwind CSS and Lucide icons.
-   - Provides user registration, login, route guards, prediction submission, multi-class probability progress charts, and paginated analysis history inspection.
+- Explains the factors influencing machine learning predictions.
+- Visualizes global feature importance using Random Forest split frequency.
+- Provides local sensitivity analysis for individual predictions.
+- Helps users understand model behavior beyond classification results.
+
+### 3. ⚠️ Historical Anomaly Detection
+
+- Identifies unusual changes in historical crime patterns.
+- Uses the Interquartile Range (IQR) statistical method.
+- Highlights significant year-over-year crime fluctuations.
+- Provides interactive historical anomaly visualizations.
+
+### 4. 📊 Crime Correlation Analysis
+
+- Examines relationships between different crime categories.
+- Supports Pearson and Spearman correlation methods.
+- Displays interactive correlation matrices.
+- Helps identify positive and negative statistical relationships within historical crime records.
+
+### 5. 🔄 What-If Simulation
+
+- Allows users to modify crime-related input values.
+- Generates alternative predictions based on hypothetical scenarios.
+- Compares original and simulated prediction probabilities.
+- Provides warnings for inputs outside historical data ranges.
+- Performs simulations without modifying saved prediction records.
+
+### 6. 📄 Automated Report Generation
+
+- Generates downloadable crime analysis reports.
+- Supports PDF and Excel (XLSX) formats.
+- Presents analytical results in structured, shareable formats.
+- Performs report generation directly within the browser.
+
+### 7. 🗺️ Interactive Geographical Heatmap
+
+- Visualizes historical crime distribution across Indian states and union territories.
+- Provides year and crime category filters.
+- Includes interactive tooltips, color legends, and map zoom controls.
+- Uses historical administrative boundaries aligned with the dataset period.
+- Supports geographical comparison of reported crime counts.
+
+---
+
+## 📈 Additional Capabilities
+
+- Secure user registration and login.
+- Personalized analysis history.
+- Historical crime trend visualization.
+- Crime category distribution charts.
+- Regional crime comparisons.
+- Multidimensional historical data analysis.
+- Machine learning model evaluation.
+- Responsive user interface.
+- Protected application routes.
+- Centralized error handling.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS |
+| Data Visualization | Recharts, Interactive Geospatial Maps |
+| UI Icons | Lucide React |
+| Backend | Node.js, Express.js |
+| Machine Learning API | Python, FastAPI |
+| Machine Learning | Custom Pure-Python Random Forest |
+| Data Processing | Pandas, NumPy |
+| Model Serialization | Joblib |
+| Database | MongoDB Atlas, Mongoose |
+| Authentication | JWT, Bcrypt |
+| Report Generation | jsPDF, ExcelJS |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render |
+| ML Service Deployment | Vercel |
+| Version Control | Git, GitHub |
+
+---
+
+## 🏗️ System Architecture
+
+CrimePulse follows a decoupled, three-service architecture that separates the user interface, application logic, and machine learning operations.
+
+```mermaid
+flowchart TD
+    U[User] --> F[React Frontend - Vercel]
+    F -->|HTTPS REST API + JWT| B[Express API Gateway - Render]
+    B -->|Authenticated ML Requests| M[FastAPI ML Service - Vercel]
+    B -->|User Accounts and Analysis Records| D[(MongoDB Atlas)]
+    M --> R[Custom Random Forest Model]
+    M --> H[Historical Crime Dataset]
+    R --> M
+    H --> M
+```
+
+### React Frontend — frontend/
+
+- Built using React 19, Vite, and Tailwind CSS.
+- Provides interactive dashboards, predictions, statistical analysis, and geospatial visualizations.
+- Communicates exclusively with the Express API gateway.
+- Handles authentication state, protected routes, and report generation.
+
+### Express API Gateway — backend/
+
+- Node.js and Express REST API.
+- Manages authentication, authorization, input validation, and database operations.
+- Connects securely to MongoDB Atlas.
+- Acts as an authenticated gateway between the frontend and ML service.
+- Implements rate limiting, CORS restrictions, and centralized error handling.
+
+### Python ML Microservice — ml-service/
+
+- Inference-only FastAPI microservice.
+- Uses a custom pure-Python Random Forest classifier.
+- Performs crime prediction, explainability, statistical analysis, and simulation.
+- Implements thread-safe lazy initialization for model and analytics resources.
+- Protects analytical endpoints using server-to-server API key authentication.
+
+---
+
+## ☁️ Cloud Deployment
+
+CrimePulse uses cloud-hosted services without requiring Docker for its current deployment.
+
+| Service | Hosting Platform | Deployment URL |
+|---|---|---|
+| React Frontend | Vercel | [Live Application](https://crime-pulse.vercel.app) |
+| Express Backend | Render | [Backend Health](https://crimepulse-backend-78r5.onrender.com/api/health) |
+| FastAPI ML Service | Vercel | [ML Service Health](https://crimepulse-ml.vercel.app/health) |
+| Database | MongoDB Atlas | Managed Cloud Database |
+
+### Deployment Highlights
+
+- Vercel Hobby hosting for the frontend and ML service.
+- Render Free hosting for the Express backend.
+- MongoDB Atlas M0 cloud database.
+- Environment-based configuration.
+- HTTPS communication between services.
+- Server-side protection of credentials and API keys.
+- Independent service deployment.
+
+**Note:** Free-tier hosting may introduce cold-start delays after periods of inactivity.
+
+---
+
+## 🤖 Machine Learning Model
+
+CrimePulse uses a custom Random Forest classifier implemented in pure Python to forecast the dominant crime category for the following year.
+
+### Model Configuration
+
+| Parameter | Value |
+|---|---|
+| Algorithm | Random Forest Classifier |
+| Number of Estimators | 300 |
+| Maximum Tree Depth | 15 |
+| Minimum Samples Split | 5 |
+| Class Weighting | Balanced |
+| Random Seed | 42 |
+| Input Features | 15 |
+| Target Classes | 6 |
+| Prediction Type | Multiclass Classification |
+
+### Model Evaluation
+
+| Evaluation Metric | Result |
+|---|---|
+| Test Accuracy | 82.73% |
+| Macro F1-Score | 0.640 |
+| Training Samples | 5,561 |
+| Testing Samples | 2,206 |
+| Training Input Years | 2001–2008 |
+| Testing Input Years | 2009–2011 |
+
+The model uses a chronological training and testing split to evaluate its ability to classify subsequent historical crime patterns.
+
+The trained model is serialized using Joblib and loaded during inference. Model retraining is not required to run the application.
+
+### Model Limitations
+
+- Performance varies across crime categories.
+- Minority crime categories may have lower classification performance.
+- Model confidence scores are not calibrated real-world crime probabilities.
+- Predictions are restricted to the historical context supported by the dataset.
+
+---
+
+## 📚 Dataset Overview
+
+CrimePulse uses historical district-wise Indian crime records originating from the National Crime Records Bureau (NCRB).
+
+| Dataset Attribute | Details |
+|---|---|
+| Country | India |
+| Historical Period | 2001–2012 |
+| Original Records | 9,017 |
+| Processed District-Level Records | 8,609 |
+| Original Dataset Columns | 33 |
+| Historical States and Union Territories | 35 |
+| Unique State-District Combinations | 828 |
+
+### Dataset Sources
+
+- National Crime Records Bureau (NCRB): https://ncrb.gov.in/
+- Open Government Data Platform India: https://www.data.gov.in/
+- Geospatial Boundary Data: https://github.com/datameet/maps
+
+Historical geographical boundaries are adapted from DataMeet administrative boundary data. See `THIRD_PARTY_LICENSES.md` for attribution and applicable third-party licensing information.
+
+The dataset represents historical administrative boundaries and reported crime counts. It does not represent current crime conditions or population-adjusted crime rates.
+
+---
+
+## 📂 Project Structure
+
+```text
+CrimePulse/
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   └── vercel.json
+│
+├── backend/
+│   ├── src/
+│   ├── package.json
+│   └── .env.example
+│
+├── ml-service/
+│   ├── api/
+│   │   ├── services/
+│   │   ├── tests/
+│   │   ├── main.py
+│   │   └── requirements.txt
+│   │
+│   ├── crime-prediction/
+│   │   ├── data/
+│   │   ├── model/
+│   │   └── tests/
+│   │
+│   ├── main.py
+│   ├── requirements.txt
+│   └── vercel.json
+│
+├── start-crimepulse.ps1
+├── stop-crimepulse.ps1
+├── check-crimepulse.ps1
+├── render.yaml
+├── THIRD_PARTY_LICENSES.md
+├── package.json
+└── README.md
+```
 
 ---
 
 ## ⚙️ Prerequisites
 
-- **Node.js**: `v18.0.0` or higher (verified on `v24.18.0`).
-- **npm**: `v9.0.0` or higher.
-- **Python**: `3.10`–`3.14`.
-- **MongoDB Atlas**: Free Tier M0 cluster connection string.
+To run CrimePulse locally, install:
+
+- Node.js 22 LTS recommended.
+- npm.
+- Python 3.14 recommended.
+- Git.
+- MongoDB Atlas account with a configured database.
+- Windows PowerShell for the automated startup scripts.
+
+Docker is not required for local development using the native-process setup.
 
 ---
 
-## ⚡ Quick Start: Start All Services & Open Website with One Command
+## 🚀 Getting Started
 
-From the `CrimePulse` project root in Windows PowerShell:
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/bvnsrohitha08/CrimePulse.git
+cd CrimePulse
+```
+
+### 2. Configure the Backend
+
+From the project root:
+
+```powershell
+cd backend
+Copy-Item .env.example .env
+npm ci
+```
+
+Configure `backend/.env`:
+
+```env
+PORT=5000
+NODE_ENV=development
+
+MONGODB_URI=your_mongodb_atlas_connection_string
+
+ML_SERVICE_URL=http://127.0.0.1:8000
+ML_SERVICE_TIMEOUT_MS=90000
+
+JWT_SECRET=your_secure_jwt_secret
+JWT_EXPIRES_IN=1h
+
+ML_API_KEY=your_local_ml_api_key
+
+CORS_ORIGINS=http://localhost:3000
+```
+
+Never commit actual database credentials, JWT secrets, or API keys.
+
+### 3. Configure the Python ML Environment
+
+From the project root:
+
+```powershell
+cd ml-service
+
+python -m venv crime-prediction/.venv
+
+.\crime-prediction\.venv\Scripts\python.exe -m pip install -r api/requirements.txt
+```
+
+### 4. Configure the Frontend
+
+From the project root:
+
+```powershell
+cd frontend
+Copy-Item .env.example .env
+npm ci
+```
+
+Configure `frontend/.env`:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+---
+
+## ⚡ Start All Services with One Command
+
+After completing the initial configuration, run the following command from the project root:
 
 ```powershell
 npm start
 ```
-*(Or run `.\start-crimepulse.ps1` from the project root)*
 
-This single command automatically:
-1. Verifies Node.js, Python, and environment configuration files (`.env`).
-2. Checks ports `8000`, `5000`, and `3000` to prevent `EADDRINUSE` conflicts.
-3. Detects if any service is already running and healthy (safely reuses existing instances without spawning duplicates).
-4. Launches missing services in **separate visible PowerShell terminal windows** with live log streaming:
-   - **FastAPI ML Microservice**: `http://127.0.0.1:8000`
-   - **Express API Gateway**: `http://127.0.0.1:5000`
-   - **React + Vite Frontend**: `http://localhost:3000`
-5. Polls HTTP health endpoints until all three services, the Random Forest model, and the MongoDB Atlas database connection are confirmed healthy.
-6. **Automatically opens `http://localhost:3000` in your default browser**.
+Alternatively:
 
-### Server Management Quick Reference
+```powershell
+.\start-crimepulse.ps1
+```
 
-| Action | npm Command (Root) | PowerShell Command | What It Does |
-|---|---|---|---|
-| **Start All & Open Browser** | `npm start` | `.\start-crimepulse.ps1` | Starts/reuses all 3 services, verifies readiness, and opens browser |
-| **Check Health & Status** | `npm run status` | `.\check-crimepulse.ps1` | Live diagnostic probe of ports, services, database, and endpoints |
-| **Stop All Services** | `npm stop` | `.\stop-crimepulse.ps1` | Safely terminates only confirmed CrimePulse processes on ports 3000, 5000 & 8000 |
+The automated startup script:
 
-> **Stopping Manually**: You can also stop any individual service at any time by pressing <kbd>Ctrl</kbd>+<kbd>C</kbd> in its dedicated visible terminal window.
+- Verifies environment configuration.
+- Detects the Python virtual environment.
+- Checks required ports.
+- Reuses existing healthy CrimePulse services.
+- Starts missing services in separate PowerShell windows.
+- Verifies ML model and database readiness.
+- Automatically opens the frontend in the default browser.
+
+### Local Service URLs
+
+| Service | URL |
+|---|---|
+| React Frontend | http://localhost:3000 |
+| Express Backend | http://127.0.0.1:5000 |
+| FastAPI ML Service | http://127.0.0.1:8000 |
+| Local ML API Documentation | http://127.0.0.1:8000/docs |
+
+### Server Management
+
+| Action | npm Command | PowerShell Command |
+|---|---|---|
+| Start All Services | `npm start` | `.\start-crimepulse.ps1` |
+| Check Service Status | `npm run status` | `.\check-crimepulse.ps1` |
+| Stop All Services | `npm stop` | `.\stop-crimepulse.ps1` |
 
 ---
 
-## 🛠️ Manual Step-by-Step Local Run Instructions
+## 🔧 Manual Service Startup
 
-If you prefer to start each service in separate terminal windows manually:
+Alternatively, start each service in a separate terminal.
 
-```mermaid
-graph TD
-    A[1. MongoDB Atlas Cloud Cluster] --> B[2. Python ML Microservice :8000]
-    B --> C[3. Express API Gateway :5000]
-    C --> D[4. React Frontend :3000]
+### Terminal 1 — FastAPI ML Service
+
+From the project root:
+
+```powershell
+cd ml-service
+
+$env:ENVIRONMENT="development"
+$env:ML_API_KEY="your_local_ml_api_key"
+
+.\crime-prediction\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+The ML API key must match the value configured in `backend/.env` when local API key authentication is enabled.
+
+### Terminal 2 — Express Backend
+
+From the project root:
+
+```powershell
+cd backend
+npm run dev
+```
+
+### Terminal 3 — React Frontend
+
+From the project root:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open http://localhost:3000 in your browser.
+
+---
+
+## 🩺 Service Health Checks
+
+### ML Service
+
+```http
+GET /health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "service": "crimepulse-ml",
+  "model_loaded": true
+}
+```
+
+### Express Backend
+
+```http
+GET /api/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "service": "crimepulse-backend"
+}
+```
+
+### Database Connectivity
+
+```http
+GET /api/health/db
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "database": "connected"
+}
 ```
 
 ---
 
-### Step 1: Configure MongoDB Atlas & Backend Environment
+## 🧪 Testing & Quality Assurance
 
-1. Navigate to the `backend/` directory:
-   ```bash
-   cd backend
-   ```
-2. Copy the sample environment file:
-   ```bash
-   cp .env.example .env
-   ```
-3. Edit `backend/.env` with your settings (use safe values; never commit secrets):
-   ```env
-   PORT=5000
-   NODE_ENV=development
-   MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/crimepulse?retryWrites=true&w=majority
-   ML_SERVICE_URL=http://127.0.0.1:8000
-   JWT_SECRET=your_secure_jwt_secret_here
-   JWT_EXPIRES_IN=24h
-   ```
-4. Install dependencies:
-   ```bash
-   npm install
-   ```
+CrimePulse includes independent automated test suites covering frontend functionality, backend security, machine learning inference, and service integration.
 
----
+### Frontend
 
-### Step 2: Start the Python ML & Analytics Service (Port 8000)
-
-1. Open a terminal in `ml-service/`:
-   ```bash
-   cd ml-service
-   ```
-2. Install Python dependencies:
-   ```bash
-   pip install -r api/requirements.txt
-   ```
-3. Start the FastAPI server using Uvicorn with auto-reload:
-   ```bash
-   python -m uvicorn api.main:app --reload --port 8000
-   ```
-4. Verify health at `http://127.0.0.1:8000/health`:
-   ```json
-   { "status": "ok", "service": "crimepulse-ml", "model_loaded": true }
-   ```
-5. Interactive API Documentation: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-
----
-
-### Step 3: Start the Express Backend Gateway (Port 5000)
-
-1. Open a terminal in `backend/`:
-   ```bash
-   cd backend
-   ```
-2. Start the Express development server with auto-reload:
-   ```bash
-   npm run dev
-   ```
-3. Verify health at `http://127.0.0.1:5000/api/health`:
-   ```json
-   { "status": "ok", "service": "crimepulse-backend" }
-   ```
-4. Verify database health at `http://127.0.0.1:5000/api/health/db`:
-   ```json
-   { "status": "ok", "database": "connected" }
-   ```
-
----
-
-### Port Conflict Troubleshooting (`EADDRINUSE`)
-
-If you encounter `Error: listen EADDRINUSE: address already in use` or port `3000`, `5000`, or `8000` is locked:
-
-1. Run the safe shutdown script from the project root:
-   ```powershell
-   npm stop
-   # or
-   .\stop-crimepulse.ps1
-   ```
-2. Or inspect the occupying process manually in Windows PowerShell:
-   ```powershell
-   # Find process ID on port 5000 (or 3000 / 8000)
-   Get-NetTCPConnection -LocalPort 5000 -State Listen | Select-Object OwningProcess
-   # Inspect the command line to verify it belongs to CrimePulse
-   Get-CimInstance Win32_Process -Filter "ProcessId = <PID>" | Select-Object ProcessId, CommandLine
-   # Safely terminate only that verified CrimePulse process
-   Stop-Process -Id <PID> -Force
-   ```
-
-
----
-
-### Step 4: Start the React Frontend Application (Port 3000)
-
-1. Open a terminal in `frontend/`:
-   ```bash
-   cd frontend
-   ```
-2. Copy the frontend environment sample:
-   ```bash
-   cp .env.example .env
-   ```
-   *(Ensure `VITE_API_BASE_URL=http://localhost:5000/api`)*
-3. Install frontend dependencies:
-   ```bash
-   npm install
-   ```
-4. Start the Vite development server:
-   ```bash
-   npm run dev
-   ```
-5. Open your browser at **`http://localhost:3000`**.
-
----
-
-## 🧪 Automated Test Verification
-
-Each service includes independent, automated test suites:
-
-### 1. Frontend Test Suite (`frontend/`)
 ```bash
 cd frontend
-# Run 191 unit, mocked, and live HTTP integration tests
 npm test
-
-# Run Oxlint code quality verification
 npm run lint
-
-# Run production bundle build
 npm run build
 ```
 
-### 2. Backend Test Suite (`backend/`)
+### Backend
+
 ```bash
 cd backend
-# Run 244 unit and security tests
 npm test
+```
 
-# Run 57 live end-to-end integration tests (requires running ML service & Express)
+For live integration testing, configure a dedicated isolated test database and start the required services before running:
+
+```bash
 npm run test:e2e
 ```
 
-### 3. Python ML Microservice Test Suite (`ml-service/`)
-```bash
-cd ml-service
-# Run 10 FastAPI endpoint tests
-python -m unittest api/tests/test_api.py
+Never run automated integration tests against the production database.
 
-# Run 6 Random Forest model inference tests
-cd crime-prediction
-python -m unittest tests/test_predictor.py
+### Python ML Service
+
+From `ml-service/`:
+
+```powershell
+.\crime-prediction\.venv\Scripts\python.exe -m unittest api/tests/test_api.py
 ```
 
+### Model Inference Tests
+
+From `ml-service/crime-prediction/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests/test_predictor.py
+```
+
+### Verification Coverage
+
+- Authentication and authorization.
+- User-specific analysis history.
+- Machine learning prediction.
+- Explainable AI.
+- Historical anomaly detection.
+- Correlation analysis.
+- What-if simulation.
+- PDF and Excel report generation.
+- Geographical heatmap.
+- Database connectivity.
+- CORS enforcement.
+- Cloud service health and ML endpoint verification.
+
 ---
 
-## 🔒 Security & Token Persistence Architecture
+## 🔐 Security Architecture
 
-- **Token Storage**: The frontend stores the issued JWT token in browser `localStorage`.
-- **XSS Trade-off Notice**: `localStorage` is vulnerable to token theft if an arbitrary script execution (XSS) vulnerability exists. Token read/write logic is centralized inside `frontend/src/services/tokenService.js` to allow seamless migration to `HttpOnly`, `SameSite=Strict` cookies in future phases without altering UI components.
-- **Server-Side Enforcement**: All protected endpoints (`/api/auth/me`, `/api/crime/predict`, `/api/analysis`) strictly extract ownership from verified JWT claims (`req.user._id`). The frontend never supplies a `userId` parameter.
+CrimePulse implements multiple security measures across its application layers:
+
+- Bcrypt password hashing.
+- JWT-based authentication.
+- Protected API endpoints and frontend routes.
+- Server-side ownership enforcement.
+- Restricted CORS configuration.
+- API rate limiting.
+- Request validation.
+- Environment-based secret management.
+- API key authentication between Express and FastAPI.
+- Restricted database user privileges.
+- Production error response sanitization.
+- Disabled interactive ML API documentation in production.
+
+### Token Storage
+
+JWT tokens are stored in browser localStorage. Token management is centralized to support future migration to HttpOnly cookies.
+
+As with any localStorage-based authentication implementation, preventing cross-site scripting vulnerabilities remains important.
+
+### Data Privacy
+
+User accounts and saved prediction records are stored in MongoDB Atlas. Protected analysis operations derive user ownership from verified authentication tokens rather than client-supplied user identifiers.
 
 ---
 
-## ⚖️ Responsible Use & Ethical Disclaimer
+## ⚖️ Responsible AI & Ethical Disclaimer
 
-- **Classification, Not Guarantee**: CrimePulse predictions are statistical classifications generated by a Random Forest algorithm trained on historical district-wise crime records. They do not constitute a guarantee, certainty, or live incident report of future crime events.
-- **Classification Confidence**: Confidence percentages represent the Random Forest decision leaf agreement for a given feature vector, not the real-world likelihood or probability of a crime occurring.
-- **Non-Discriminatory Application**: Predictions are intended exclusively for academic research and spatial trend analysis. They must not be used as the sole basis for decisions regarding individuals, communities, or law enforcement profiling.
+CrimePulse is designed exclusively for academic research, machine learning experimentation, and historical crime pattern analysis.
+
+- Predictions are statistical classifications, not guarantees of future crime events.
+- Model confidence scores do not represent the real-world probability of a crime occurring.
+- Historical reported crime counts may reflect differences in reporting practices, administrative boundaries, and data quality.
+- Correlation does not establish causation.
+- What-if simulations are hypothetical analytical scenarios, not causal forecasts.
+- Geographical heatmaps visualize historical reported crime counts, not current safety levels or population-adjusted risk.
+- The platform must not be used for individual profiling, discriminatory decision-making, or as the sole basis for law enforcement actions.
+
+---
+
+## 🎯 Project Objectives
+
+- Apply machine learning to historical crime datasets.
+- Make statistical predictions more interpretable through Explainable AI.
+- Simplify complex historical crime data using interactive visualizations.
+- Enable geographical and temporal crime pattern exploration.
+- Demonstrate secure full-stack machine learning application development.
+- Deliver an accessible cloud-hosted academic analytics platform.
+
+---
+
+## 📜 License & Attribution
+
+See the repository's `LICENSE` file for the application source code license.
+
+Historical datasets, geographical boundaries, and third-party resources remain subject to their respective licensing and attribution requirements.
+
+Additional attribution details are available in `THIRD_PARTY_LICENSES.md`.
+
+---
+
+## 👩‍💻 Developer
+
+**Venkata Naga Sai Rohitha**
+
+B.Tech — Computer Science and Engineering
+
+GitHub: [bvnsrohitha08](https://github.com/bvnsrohitha08)
+
+---
+
+⭐ If you find CrimePulse useful, consider starring the repository!
+
+**CrimePulse — Transforming Historical Crime Data into Meaningful Insights.**
